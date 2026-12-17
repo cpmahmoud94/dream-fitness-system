@@ -1,0 +1,140 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dream Fitness Gym — سيستم الأونلاين والمتابعة</title>
+<style>
+:root{--bg:#14100d;--card:#211a15;--acc:#ff7a1a;--txt:#f5efe9;--mut:#b8a99b;--ok:#2ecc71;--warn:#f1c40f;--bad:#e74c3c}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Tahoma,Arial;background:var(--bg);color:var(--txt)}
+header{padding:14px 18px;display:flex;justify-content:space-between;align-items:center;background:#1c1611;position:sticky;top:0;z-index:5}
+h1{font-size:20px;margin:0}h1 span{color:var(--acc)}main{max-width:1150px;margin:auto;padding:16px}
+nav{display:flex;gap:8px;overflow-x:auto;padding:10px 0}nav button{white-space:nowrap}
+button{background:var(--acc);color:#fff;border:0;border-radius:10px;padding:9px 14px;cursor:pointer;font-weight:700}
+button.ghost{background:#33291f}button.danger{background:var(--bad)}
+.card{background:var(--card);border:1px solid #3a2e23;border-radius:14px;padding:16px;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}.num{font-size:30px;font-weight:800;color:var(--acc)}
+input,select,textarea{width:100%;padding:10px;border-radius:10px;border:1px solid #4a3a2c;background:#171310;color:var(--txt);margin:4px 0 10px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px;border-bottom:1px solid #3a2e23;text-align:right;vertical-align:top}
+.badge{padding:2px 9px;border-radius:20px;font-size:12px}.red{background:var(--bad)}.yellow{background:var(--warn);color:#000}.green{background:var(--ok);color:#000}
+.kanban{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}.col{background:#1c1611;border-radius:12px;padding:10px}
+.mut{color:var(--mut)}a{color:var(--acc)}@media(max-width:640px){table{font-size:12px}h1{font-size:16px}}
+</style></head><body>
+<header><h1>🏋️ Dream Fitness <span>Gym</span></h1><div id="who"></div></header>
+<main>
+<section id="login" class="card"><h2>تسجيل الدخول</h2>
+<label>الإيميل<input id="email" value="admin@dreamfitness.local"></label>
+<label>كلمة السر<input id="pass" type="password" placeholder="admin123 أول مرة — غيّرها فوراً"></label>
+<button onclick="login()">دخول</button> <button class="ghost" onclick="showSale()">صفحة البيع / التسجيل</button>
+<p class="mut">لا تُرسل أي رسالة واتساب تلقائياً؛ كل الصادرة بانتظار اعتماد بشري.</p></section>
+<section id="app" hidden><nav id="nav"></nav><div id="view"></div></section>
+<section id="sale" hidden></section>
+<section id="portal" hidden></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);let me=null,gym=null;
+const api=async(u,o={})=>{const r=await fetch(u,{headers:{'Content-Type':'application/json'},...o});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||r.status);return d};
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function login(){try{me=await api('/api/login',{method:'POST',body:JSON.stringify({email:$('email').value,password:$('pass').value})});
+ $('login').hidden=true;$('sale').hidden=true;$('app').hidden=false;$('who').innerHTML=esc(me.name)+' ('+esc(me.role)+') <button class="ghost" onclick="logout()">خروج</button>';
+ buildNav();dash()}catch(e){alert(e.message)}}
+async function logout(){await api('/api/logout',{method:'POST'});location.reload()}
+const TABS=[['dash','النهارده'],['attendance','حضور الجيم'],['checkins','التشيك إن'],['messages','رسايل العملاء'],['outbox','الصادرة'],
+['payments','المدفوعات'],['leads','الليدز'],['onboarding','الأونبوردينج'],['clients','العملاء'],['programs','البرامج'],['exercises','مكتبة التمارين'],
+['meal_plans','خطط الأكل'],['templates','الردود الجاهزة'],['reports','التقارير'],['automation','الأوتوميشن'],['users','الفريق والأدوار'],
+['equipment','الأجهزة والصيانة'],['measurements','InBody والقياسات'],['tasks','مهام المشاكل'],['settings','الإعدادات']];
+function buildNav(){$('nav').innerHTML=TABS.map(t=>`<button class="ghost" onclick="go('${t[0]}')">${t[1]}</button>`).join('')}
+function go(t){if(t==='dash')dash();else if(t==='onboarding')tableView('clients','الأونبوردينج',r=>r.onboarding!=='مكتمل');
+ else if(t==='reports')reports();else if(t==='automation')automation();else if(t==='settings')settings();else tableView(t,TABS.find(x=>x[0]===t)[1])}
+async function dash(){const d=await api('/api/dashboard');
+ $('view').innerHTML=`<div class="grid">
+ ${[['عملاء نشطون',d.activeClients],['دخل الشهر (ج)',d.monthIncome],['حضور اليوم',d.attendanceToday],['رسائل غير مقروءة',d.unread],['صادرة بانتظار اعتماد',d.outboxPending]]
+ .map(x=>`<div class="card"><div class="mut">${x[0]}</div><div class="num">${x[1]}</div></div>`).join('')}</div>
+ <div class="card"><h3>أولويات النهارده</h3>
+ <p>🔴 تشيك إن أحمر: ${d.redCheckins.length} — 🟡 مدفوعات بانتظار مراجعة: ${d.pendingPayments.length} — ليدز جدد: ${d.newLeads.length}</p>
+ <p>أونبوردينج ناقص: ${d.onboarding.length} — تجديدات خلال 7 أيام: ${d.expiring.map(c=>esc(c.name)+' ('+esc(c.end_date)+')').join('، ')||'لا شيء'}</p>
+ <p>مهام مفتوحة: ${d.openTasks.map(t=>esc(t.title)+' — '+esc(t.client)+' — '+esc(t.due)).join(' | ')||'لا شيء'}</p>
+ <button onclick="seed()">إضافة بيانات تجريبية (موسومة تجريبي)</button>
+ <button class="ghost" onclick="runAuto()">تشغيل الأوتوميشن (اعتماد بشري)</button>
+ <a href="/api/export"><button class="ghost">تصدير البيانات JSON</button></a></div>`}
+async function seed(){const r=await api('/api/seed-demo',{method:'POST'});alert('اتضافت بيانات تجريبية. رابط بورتال العميل التجريبي: '+location.origin+'/?portal='+r.clientToken);dash()}
+async function runAuto(){const r=await api('/api/automation/run',{method:'POST'});alert('اتعمل '+r.created+' عنصر. '+r.note);dash()}
+const FIELDS={clients:['name','phone','gender','package','status','goal','start_date','end_date','coach','onboarding','program','meal_plan','notes'],
+leads:['name','phone','goal','source','stage','package','next_follow','owner','notes'],
+payments:['client','package','amount','method','receipt','txn','status','due_date','notes'],
+checkins:['client','week','weight','weight_change','food','training','sleep','steps','energy','mood','color','note','reply','status'],
+attendance:['client','date','time_in','time_out','type','notes'],messages:['client','phone','body','status'],
+outbox:['client','phone','body','reason','status','scheduled'],programs:['name','goal','level','days','details','client'],
+exercises:['name','muscle','equipment','level','alternative','notes'],meal_plans:['name','goal','calories','meals','alternatives','client'],
+templates:['name','category','body'],equipment:['name','location','status','notes'],
+measurements:['client','date','weight','body_fat','muscle','waist','notes'],tasks:['client','title','owner','due','status','notes'],
+automation_rules:['name','condition','value','action','enabled'],users:['name','email','role','password']};
+const LABEL={name:'الاسم',phone:'الموبايل/واتساب',gender:'النوع',package:'الباقة',status:'الحالة',goal:'الهدف',start_date:'البداية',end_date:'النهاية',
+coach:'الكوتش',onboarding:'الأونبوردينج',program:'البرنامج',meal_plan:'خطة الأكل',notes:'ملاحظات',source:'المصدر',stage:'المرحلة',next_follow:'متابعة',
+owner:'المسؤول',client:'العميل',amount:'المبلغ',method:'طريقة الدفع',receipt:'الإيصال',txn:'رقم العملية',due_date:'الاستحقاق',week:'الأسبوع',
+weight:'الوزن',weight_change:'تغير الوزن',food:'التزام أكل',training:'التزام تمرين',sleep:'النوم',steps:'خطوات',energy:'طاقة',mood:'مزاج',color:'الفرز',
+note:'ملاحظة/مشكلة',reply:'الرد',date:'التاريخ',time_in:'دخول',time_out:'خروج',type:'النوع',body:'النص',reason:'السبب',scheduled:'الموعد',
+level:'المستوى',days:'الأيام',details:'التفاصيل',muscle:'العضلة',equipment:'الأداة',alternative:'البديل',calories:'سعرات',meals:'الوجبات',
+alternatives:'البدائل',category:'التصنيف',location:'المكان',body_fat:'دهون %',waist:'وسط',title:'المهمة',due:'الموعد',condition:'الشرط',value:'القيمة',
+action:'الإجراء',enabled:'مفعّل',email:'الإيميل',role:'الدور',password:'كلمة السر',portal_token:'رابط البورتال'};
+function badge(v){if(v==='أحمر')return '<span class="badge red">أحمر</span>';if(v==='أصفر')return '<span class="badge yellow">أصفر</span>';
+ if(v==='أخضر')return '<span class="badge green">أخضر</span>';return esc(v)}
+async function tableView(t,title,filter){let rows=await api('/api/'+t);if(filter)rows=rows.filter(filter);
+ const cols=FIELDS[t].filter(c=>c!=='password');
+ let extra='';
+ if(t==='leads'){const stages=['جديد','تواصلنا','مهتم','حجز مكالمة','دفع','خسرنا'];
+  extra='<div class="kanban">'+stages.map(s=>`<div class="col"><b>${s}</b>${rows.filter(r=>r.stage===s).map(r=>`<div class="card">${esc(r.name)}<br><span class="mut">${esc(r.goal)} — ${esc(r.source)}</span></div>`).join('')}</div>`).join('')+'</div>'}
+ $('view').innerHTML=`<div class="card"><h3>${title}</h3>${extra}
+ <div style="overflow-x:auto"><table><tr>${cols.map(c=>`<th>${LABEL[c]||c}</th>`).join('')}<th>إجراءات</th></tr>
+ ${rows.map(r=>`<tr>${cols.map(c=>`<td>${badge(r[c])}</td>`).join('')}<td>
+ ${t==='clients'&&r.portal_token?`<button class="ghost" onclick="navigator.clipboard.writeText(location.origin+'/?portal=${r.portal_token}');alert('اتنسخ رابط البورتال')">بورتال</button>`:''}
+ ${t==='outbox'&&r.status==='بانتظار اعتماد'?`<button onclick="approveOut('${r.id}','${esc(r.phone)}','${esc(r.body)}')">اعتماد وفتح واتساب</button>`:''}
+ ${t==='payments'&&r.status==='بانتظار مراجعة'?`<button onclick="upd('${t}','${r.id}',{status:'مقبولة'})">قبول</button> <button class="danger" onclick="upd('${t}','${r.id}',{status:'مرفوضة'})">رفض</button>`:''}
+ ${t==='checkins'&&r.status!=='تم الرد'?`<button onclick="upd('${t}','${r.id}',{status:'تم الرد'})">تم الرد</button>`:''}
+ <button class="ghost" onclick="editRow('${t}','${r.id}')">تعديل</button>
+ <button class="danger" onclick="del('${t}','${r.id}')">حذف</button></td></tr>`).join('')||'<tr><td>لا بيانات بعد</td></tr>'}
+ </table></div></div>
+ <div class="card"><h3>إضافة جديد</h3><form onsubmit="return addRow(event,'${t}')">
+ ${FIELDS[t].map(c=>`<label>${LABEL[c]||c}<input name="${c}" ${c==='password'?'type="password"':''}></label>`).join('')}
+ <button>حفظ</button></form></div>`;
+ window._rows=rows}
+async function addRow(e,t){e.preventDefault();const b=Object.fromEntries(new FormData(e.target));
+ try{await api('/api/'+t,{method:'POST',body:JSON.stringify(b)});tableView(t,t)}catch(x){alert(x.message)}return false}
+async function upd(t,id,b){await api('/api/'+t+'/'+id,{method:'PUT',body:JSON.stringify(b)});tableView(t,t)}
+async function del(t,id){if(!confirm('حذف نهائي؟'))return;try{await api('/api/'+t+'/'+id,{method:'DELETE'});tableView(t,t)}catch(x){alert(x.message)}}
+async function editRow(t,id){const r=window._rows.find(x=>x.id===id);const b={};
+ for(const c of FIELDS[t]){if(c==='password')continue;const v=prompt(LABEL[c]||c,r[c]??'');if(v===null)return;b[c]=v}
+ await upd(t,id,b)}
+async function approveOut(id,phone,body){await api('/api/outbox/'+id,{method:'PUT',body:JSON.stringify({status:'معتمدة — تُرسل يدوياً'})});
+ window.open('https://wa.me/2'+phone.replace(/\D/g,'')+'?text='+encodeURIComponent(body));tableView('outbox','الصادرة')}
+async function reports(){const d=await api('/api/dashboard');
+ $('view').innerHTML=`<div class="card"><h3>التقارير</h3><p>عملاء نشطون: ${d.activeClients} — دخل الشهر: ${d.monthIncome} ج — حضور اليوم: ${d.attendanceToday}</p>
+ <p>تجديدات قريبة: ${d.expiring.length} — تشيك إن أحمر مفتوح: ${d.redCheckins.length} — مهام مفتوحة: ${d.openTasks.length}</p>
+ <table><tr><th>القسم</th><th>العدد</th></tr>${Object.entries(d.counts).map(([k,v])=>`<tr><td>${k}</td><td>${v}</td></tr>`).join('')}</table></div>`}
+async function automation(){await tableView('automation_rules','الأوتوميشن');
+ $('view').insertAdjacentHTML('afterbegin','<div class="card"><button onclick="runAuto()">تشغيل القواعد الآن</button><p class="mut">النتيجة رسائل في الصادرة بانتظار اعتماد بشري ومهام — لا إرسال تلقائي.</p></div>')}
+async function settings(){gym=await api('/api/settings');
+ $('view').innerHTML=`<div class="card"><h3>إعدادات الهوية والباقات</h3>
+ <p><b>${esc(gym.name)}</b> — ${esc(gym.area)} — واتساب ${esc(gym.whatsapp)}</p>
+ <p>رجال: ${esc(gym.menHours)}<br>نساء: ${esc(gym.womenHours)}<br>${esc(gym.friday)}<br>${esc(gym.privacy)}</p>
+ <table><tr><th>الباقة</th><th>السعر</th></tr>${gym.packages.map(p=>`<tr><td>${esc(p.name)}</td><td>${p.price} ج</td></tr>`).join('')}</table>
+ <label>تعديل JSON (صاحب الجيم فقط)<textarea id="setjson" rows="10">${esc(JSON.stringify(gym,null,2))}</textarea></label>
+ <button onclick="saveSettings()">حفظ</button></div>`}
+async function saveSettings(){try{await api('/api/settings',{method:'PUT',body:$('setjson').value});alert('اتحفظ');settings()}catch(e){alert(e.message)}}
+async function showSale(){gym=await api('/api/public/info');$('login').hidden=true;$('app').hidden=true;$('sale').hidden=false;
+ $('sale').innerHTML=`<div class="card"><h2>${esc(gym.name)} — الحلم بيبدأ من أول تمرينة</h2>
+ <p>${esc(gym.area)} — واتساب <a href="https://wa.me/2${gym.whatsapp}">${gym.whatsapp}</a></p>
+ <p>رجال: ${esc(gym.menHours)}<br>نساء: ${esc(gym.womenHours)}<br>${esc(gym.friday)}<br>${esc(gym.privacy)}</p>
+ <div class="grid">${gym.packages.map(p=>`<div class="card"><b>${esc(p.name)}</b><div class="num">${p.price} ج</div></div>`).join('')}</div>
+ <h3>احجز يومك التجريبي المجاني</h3><form onsubmit="return leadForm(event)">
+ <label>الاسم<input name="name" required></label><label>الموبايل واتساب<input name="phone" required></label>
+ <label>هدفك<select name="goal"><option>خسارة وزن</option><option>بناء عضل</option><option>لياقة</option></select></label>
+ <label>الباقة المهتم بها<input name="package"></label><button>ابعت طلب الحجز</button></form></div>`}
+async function leadForm(e){e.preventDefault();const b=Object.fromEntries(new FormData(e.target));
+ const r=await api('/api/public/lead',{method:'POST',body:JSON.stringify(b)});alert(r.msg);e.target.reset();return false}
+(async()=>{const tok=new URLSearchParams(location.search).get('portal');if(!tok)return;
+ try{const d=await api('/api/portal/'+tok);$('login').hidden=true;$('portal').hidden=false;
+ $('portal').innerHTML=`<div class="card"><h2>أهلاً ${esc(d.client.name)} 👋</h2>
+ <p>باقتك: ${esc(d.client.package)} — الحالة: ${esc(d.client.status)} — النهاية: ${esc(d.client.end_date)}</p>
+ <p>برنامجك: ${esc(d.client.program||'هيتحدد مع الكابتن')}<br>خطة أكلك: ${esc(d.client.meal_plan||'هتتحدد مع الكابتن')}</p>
+ <p>رجال: ${esc(d.gym.menHours)}<br>نساء: ${esc(d.gym.womenHours)}<br>${esc(d.gym.privacy)}</p>
+ <h3>تشيك إن بتاعك</h3>${d.checkins.map(c=>`<p>أسبوع ${c.week}: وزن ${c.weight} — ${badge(c.color)} — ${esc(c.note)}</p>`).join('')||'<p>لسه ما فيش تشيك إن</p>'}
+ <a href="https://wa.me/2${d.gym.whatsapp}"><button>كلّم الكابتن واتساب</button></a></div>`}
+ catch(e){alert(e.message)}})();
+</script></body></html>
